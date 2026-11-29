@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import {
   ArrowLeft, Copy, Crown, DoorOpen, LogOut, MessageCircle, Plus, Send,
-  Shield, Swords, Trash2, Users, X,
+  Shield, Swords, Trash2, Users, X, Eye, EyeOff,
 } from "lucide-react";
 import type { AuthChangeEvent, Session, User } from "@supabase/supabase-js";
 import { hasSupabaseConfig, supabase } from "./lib/supabase";
@@ -42,6 +42,7 @@ function App() {
   const [authMode, setAuthMode] = useState<"login" | "signup">("login");
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [authBusy, setAuthBusy] = useState(false);
   const [authError, setAuthError] = useState("");
   const [notice, setNotice] = useState("");
@@ -356,7 +357,7 @@ function App() {
           </div>
           <form onSubmit={handleAuth} className="stack-form">
             <label>Username<input value={username} onChange={(e) => setUsername(e.target.value.replace(/\s/g, ""))} placeholder="Choose your username" minLength={3} maxLength={24} pattern="[A-Za-z0-9_]+" title="Use letters, numbers, and underscores only" autoComplete="username" required /></label>
-            <label>Password<input type="password" autoComplete={authMode === "signup" ? "new-password" : "current-password"} value={password} onChange={(e) => setPassword(e.target.value)} placeholder="At least 8 characters" minLength={8} required /></label>
+            <label>Password<div className="password-field"><input type={showPassword ? "text" : "password"} autoComplete={authMode === "signup" ? "new-password" : "current-password"} value={password} onChange={(e) => setPassword(e.target.value)} placeholder="At least 8 characters" minLength={8} required /><button className="password-toggle" type="button" onClick={() => setShowPassword((visible) => !visible)} aria-label={showPassword ? "Hide password" : "Show password"} title={showPassword ? "Hide password" : "Show password"}>{showPassword ? <EyeOff size={17} /> : <Eye size={17} />}</button></div></label>
             {authError && <p className="form-error">{authError}</p>}
             <button className="primary-button" disabled={authBusy}>{authBusy ? "Please wait…" : authMode === "login" ? "Enter the Kingdom" : "Create your account"} <Swords size={17} /></button>
           </form>
