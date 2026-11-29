@@ -50,6 +50,12 @@ function App() {
   const [authError, setAuthError] = useState("");
   const [notice, setNotice] = useState("");
 
+  useEffect(() => {
+    if (!notice) return;
+    const timeout = window.setTimeout(() => setNotice(""), 2000);
+    return () => window.clearTimeout(timeout);
+  }, [notice]);
+
   const [memberships, setMemberships] = useState<Membership[]>([]);
   const [activeRoom, setActiveRoom] = useState<Room | null>(null);
   const [activeNickname, setActiveNickname] = useState("");
