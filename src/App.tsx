@@ -394,8 +394,8 @@ function App() {
           <button className="outline-button" onClick={() => setShowJoin(true)}><DoorOpen size={16} /> Join with code</button>
         </div>
         <div className="profile-footer">
-          <div className="avatar">{(currentUser.email ?? "K").slice(0, 1).toUpperCase()}</div>
-          <div className="profile-copy"><strong>{currentUser.email}</strong><small>Logged in</small></div>
+          <div className="avatar">{(currentUser!.email ?? "K").slice(0, 1).toUpperCase()}</div>
+          <div className="profile-copy"><strong>{currentUser!.email}</strong><small>Logged in</small></div>
           <button className="icon-button" title="Sign out" onClick={() => void client!.auth.signOut()}><LogOut size={17} /></button>
         </div>
       </aside>
@@ -419,7 +419,7 @@ function App() {
                   <span className="welcome-rule"><span>✦</span></span>
                 </div>
                 {roomLoading ? <p className="loading-copy">Opening the hall…</p> : messages.map((message) => {
-                  const own = message.author_id === currentUser.id;
+                  const own = message.author_id === currentUser!.id;
                   return (
                     <article className={own ? "message-row own" : "message-row"} key={message.id}>
                       <div className="message-avatar">{(memberNames.get(message.author_id) ?? "?").slice(0, 1).toUpperCase()}</div>
