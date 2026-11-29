@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import {
-  ArrowLeft, Copy, Crown, DoorOpen, LogOut, MessageCircle, Plus, Send,
-  Shield, Swords, Trash2, Users, X, Eye, EyeOff, MoreVertical,
+  Copy, Crown, DoorOpen, Home, LogOut, MessageCircle, Plus, Send,
+  Shield, Swords, Trash2, Users, X, Eye, EyeOff, MoreVertical, Flag,
 } from "lucide-react";
 import type { AuthChangeEvent, Session, User } from "@supabase/supabase-js";
 import { hasSupabaseConfig, supabase } from "./lib/supabase";
@@ -57,6 +57,7 @@ function App() {
   const [hiddenMessageIds, setHiddenMessageIds] = useState<string[]>([]);
   const [openMessageMenu, setOpenMessageMenu] = useState<string | null>(null);
   const [pendingErase, setPendingErase] = useState<PendingErase | null>(null);
+  const [showSurrenderConfirm, setShowSurrenderConfirm] = useState(false);
   const [roomMembers, setRoomMembers] = useState<RoomMember[]>([]);
   const [roomLoading, setRoomLoading] = useState(false);
   const [messageDraft, setMessageDraft] = useState("");
@@ -355,6 +356,23 @@ function App() {
     if (error) setNotice(error.message);
   }
 
+  async function surrenderHall() {
+    if (!client || !activeRoom || !currentUser) return;
+    const hallId = activeRoom.id;
+    setShowSurrenderConfirm(false);
+    const { error } = await client.rpc("surrender_room", { p_room_id: hallId });
+    if (error) {
+      setNotice(error.message);
+      return;
+    }
+    setActiveRoom(null);
+    setMessages([]);
+    setRoomMembers([]);
+    setHiddenMessageIds([]);
+    await loadMemberships(currentUser);
+    setNotice("The hall has been surrendered. Its gates are now closed.");
+  }
+
   async function copyInvite(code: string) {
     try {
       await navigator.clipboard.writeText(code);
@@ -445,7 +463,10 @@ function App() {
         {activeRoom ? (
           <>
             <header className="chat-header">
-              <button className="mobile-back icon-button" onClick={() => setActiveRoom(null)} title="Back to halls"><ArrowLeft size={19} /></button>
+              <button className="home-button" onClick={() => { setActiveRoom(null); setOpenMessageMenu(null); }} title="Return to home"><Home size={16} /><span>Home</span></button>
+              {memberships.find((membership) => membership.room_id === activeRoom.id)?.role === "king" && (
+                <button className="surrender-button" onClick={() => setShowSurrenderConfirm(true)} title="Surrender this hall"><Flag size={15} /><span>Surrender the hall</span></button>
+              )}
               <div className="header-emblem"><Swords size={20} /></div>
               <div className="chat-title"><h2>{activeRoom.name}</h2><p><Users size={13} /> {roomMembers.length} {roomMembers.length === 1 ? "knight" : "knights"} in this hall</p></div>
               <button className="invite-button" onClick={() => void copyInvite(activeRoom.invite_code)}><Copy size={15} /> <span>Invite code</span></button>
@@ -512,6 +533,18 @@ function App() {
             <h2 id="erase-title">{pendingErase.scope === "me" ? "Erase this message for you?" : "Erase this message for everyone?"}</h2>
             <p className="confirm-copy">{pendingErase.scope === "me" ? "This message will disappear from your view. Other knights will still see it." : "This message will be replaced for everyone in the hall with an erased-message notice."}</p>
             <div className="confirm-actions"><button className="outline-button" onClick={() => setPendingErase(null)}>Cancel</button><button className="primary-button" onClick={() => void eraseMessage()}>OK</button></div>
+          </section>
+        </div>
+      )}
+
+      {showSurrenderConfirm && activeRoom && (
+        <div className="modal-backdrop" role="presentation" onMouseDown={(e) => { if (e.target === e.currentTarget) setShowSurrenderConfirm(false); }}>
+          <section className="modal-card confirm-card" role="dialog" aria-modal="true" aria-labelledby="surrender-title">
+            <div className="modal-crest"><Flag size={22} /></div>
+            <p className="eyebrow">CLOSE THIS DOMAIN</p>
+            <h2 id="surrender-title">Surrender {activeRoom.name}?</h2>
+            <p className="confirm-copy">This permanently deletes the hall, its messages, and its membership list for everyone. This cannot be undone.</p>
+            <div className="confirm-actions"><button className="outline-button" onClick={() => setShowSurrenderConfirm(false)}>Cancel</button><button className="primary-button danger-confirm" onClick={() => void surrenderHall()}>Surrender</button></div>
           </section>
         </div>
       )}
