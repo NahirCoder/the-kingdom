@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import {
   Copy, Crown, DoorOpen, Home, LogOut, MessageCircle, Plus, Send,
-  Shield, Swords, Trash2, Users, X, Eye, EyeOff, MoreVertical, Flag,
+  Shield, Swords, Trash2, Users, X, Eye, EyeOff, Flag,
 } from "lucide-react";
 import type { AuthChangeEvent, Session, User } from "@supabase/supabase-js";
 import { hasSupabaseConfig, supabase } from "./lib/supabase";
