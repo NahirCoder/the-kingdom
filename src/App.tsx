@@ -40,8 +40,7 @@ function App() {
   const [session, setSession] = useState<Session | null>(null);
   const [authLoading, setAuthLoading] = useState(true);
   const [authMode, setAuthMode] = useState<"login" | "signup">("login");
-  const [authName, setAuthName] = useState("");
-  const [email, setEmail] = useState("");
+  const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [authBusy, setAuthBusy] = useState(false);
   const [authError, setAuthError] = useState("");
@@ -202,21 +201,24 @@ function App() {
     setAuthError("");
     setNotice("");
 
+    const cleanUsername = username.trim().toLowerCase();
+    const internalEmail = cleanUsername + "@users.kingdom-odyssey.invalid";
+
     if (authMode === "signup") {
       const { data, error } = await client.auth.signUp({
-        email: email.trim(),
+        email: internalEmail,
         password,
-        options: { data: { display_name: authName.trim() } },
+        options: { data: { display_name: username.trim(), username: cleanUsername } },
       });
       if (error) setAuthError(error.message);
-      else if (!data.session) setNotice("Your account was created. Check your email to confirm it, then sign in.");
+      else if (!data.session) setAuthError("Account created, but Supabase email confirmation is still enabled. Disable email confirmations in Supabase Authentication settings, then try again.");
       else setNotice("Your account is ready. Welcome to the Kingdom.");
     } else {
       const { error } = await client.auth.signInWithPassword({
-        email: email.trim(),
+        email: internalEmail,
         password,
       });
-      if (error) setAuthError(error.message);
+      if (error) setAuthError("We couldn't sign you in. Check your username and password.");
     }
     setAuthBusy(false);
   }
@@ -353,10 +355,7 @@ function App() {
             <button className={authMode === "signup" ? "active" : ""} onClick={() => { setAuthMode("signup"); setAuthError(""); }}>Create account</button>
           </div>
           <form onSubmit={handleAuth} className="stack-form">
-            {authMode === "signup" && (
-              <label>Display name<input value={authName} onChange={(e) => setAuthName(e.target.value)} placeholder="Your name in the realm" minLength={2} maxLength={40} required /></label>
-            )}
-            <label>Email address<input type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="knight@example.com" required /></label>
+            <label>Username<input value={username} onChange={(e) => setUsername(e.target.value.replace(/\s/g, ""))} placeholder="Choose your username" minLength={3} maxLength={24} pattern="[A-Za-z0-9_]+" title="Use letters, numbers, and underscores only" autoComplete="username" required /></label>
             <label>Password<input type="password" autoComplete={authMode === "signup" ? "new-password" : "current-password"} value={password} onChange={(e) => setPassword(e.target.value)} placeholder="At least 8 characters" minLength={8} required /></label>
             {authError && <p className="form-error">{authError}</p>}
             <button className="primary-button" disabled={authBusy}>{authBusy ? "Please wait…" : authMode === "login" ? "Enter the Kingdom" : "Create your account"} <Swords size={17} /></button>
@@ -394,8 +393,8 @@ function App() {
           <button className="outline-button" onClick={() => setShowJoin(true)}><DoorOpen size={16} /> Join with code</button>
         </div>
         <div className="profile-footer">
-          <div className="avatar">{(currentUser!.email ?? "K").slice(0, 1).toUpperCase()}</div>
-          <div className="profile-copy"><strong>{currentUser!.email}</strong><small>Logged in</small></div>
+          <div className="avatar">{String(currentUser!.user_metadata.username ?? "K").slice(0, 1).toUpperCase()}</div>
+          <div className="profile-copy"><strong>{String(currentUser!.user_metadata.username ?? "Knight")}</strong><small>Logged in</small></div>
           <button className="icon-button" title="Sign out" onClick={() => void client!.auth.signOut()}><LogOut size={17} /></button>
         </div>
       </aside>
