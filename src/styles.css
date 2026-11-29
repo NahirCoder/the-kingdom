@@ -108,42 +108,59 @@ button:disabled { opacity: .55; cursor: not-allowed; }
 .own .message-meta { justify-content: flex-end; }
 .message-bubble {
   position: relative;
-  display: flex;
-  align-items: flex-end;
-  gap: 12px;
-  margin: 9px 3px;
-  padding: 18px 19px;
+  display: block;
+  margin: 12px 13px;
+  padding: 19px 30px;
   color: #49351f;
+  text-align: center;
   background:
-    linear-gradient(90deg, rgba(112,75,37,.22), transparent 8%, transparent 92%, rgba(112,75,37,.2)),
-    linear-gradient(180deg, #f0dfb9 0%, #e5cca0 48%, #f0dfb9 100%);
-  border: 1px solid rgba(113,78,39,.58);
-  border-radius: 3px;
-  box-shadow: 0 5px 16px #0005, inset 0 0 15px rgba(116,78,36,.18);
+    linear-gradient(180deg, transparent 0 8%, rgba(255,255,255,.24) 9%, transparent 11% 89%, rgba(122,83,42,.12) 91%, transparent 93%),
+    linear-gradient(180deg, #f5e7c8 0%, #e8d1a7 48%, #f3e2bd 100%);
+  border-top: 1px solid rgba(255,247,224,.72);
+  border-bottom: 1px solid rgba(113,78,39,.42);
+  border-radius: 12px / 9px;
+  box-shadow: 0 5px 16px #0005, inset 0 0 15px rgba(116,78,36,.16);
 }
 .message-bubble::before,
 .message-bubble::after {
   content: "";
   position: absolute;
-  left: -4px;
-  right: -4px;
-  height: 11px;
-  border: 1px solid rgba(101,67,34,.72);
-  border-radius: 50% / 65%;
-  background: linear-gradient(180deg, #f6e8c9 0%, #c9a875 42%, #e8d2a9 72%, #a98250 100%);
-  box-shadow: 0 2px 4px #0004;
+  z-index: 0;
+  top: -3px;
+  bottom: -3px;
+  width: 20px;
+  border: 1px solid rgba(101,67,34,.7);
+  border-radius: 50% / 9px;
+  background:
+    radial-gradient(ellipse at 50% 5%, #f9edcf 0 35%, #b58d59 72%, #76502f 100%),
+    linear-gradient(90deg, #9b7447, #f4e2bd 42%, #b58a55 75%, #704a2a);
+  background-blend-mode: multiply;
+  box-shadow: 0 2px 5px #0005, inset 0 0 4px rgba(255,245,216,.8);
   pointer-events: none;
 }
-.message-bubble::before { top: -6px; }
-.message-bubble::after { bottom: -6px; }
+.message-bubble::before { left: -10px; }
+.message-bubble::after { right: -10px; }
 .own .message-bubble {
   background:
-    linear-gradient(90deg, rgba(112,75,37,.22), transparent 8%, transparent 92%, rgba(112,75,37,.2)),
-    linear-gradient(180deg, #f5e5c2 0%, #e8d0a5 48%, #f5e5c2 100%);
-  border-color: rgba(113,78,39,.7);
+    linear-gradient(180deg, transparent 0 8%, rgba(255,255,255,.3) 9%, transparent 11% 89%, rgba(122,83,42,.1) 91%, transparent 93%),
+    linear-gradient(180deg, #f8ebce 0%, #ecd6ad 48%, #f6e6c4 100%);
+  border-color: rgba(113,78,39,.58);
 }
-.message-bubble p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; color: #49351f; font-size: 12px; line-height: 1.6; }
-.message-bubble > p { flex: 1; min-width: 0; }
+.message-bubble p {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: #49351f;
+  font-size: 12px;
+  line-height: 1.6;
+  text-align: center;
+}
+.message-bubble > p { min-width: 0; padding: 0 5px; }
+.message-bubble .message-actions {
+  position: absolute;
+  top: 5px;
+  right: 17px;
+}
 .message-actions { position: relative; flex: 0 0 auto; align-self: flex-start; }
 .message-menu-trigger { display: grid; place-items: center; color: #b8a68a; background: transparent; border: 0; border-radius: 3px; padding: 3px; opacity: .72; }
 .message-menu-trigger:hover, .message-menu-trigger[aria-expanded="true"] { color: var(--gold-bright); background: rgba(201,166,107,.12); opacity: 1; }
