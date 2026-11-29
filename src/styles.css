@@ -19,7 +19,7 @@ button { cursor: pointer; }
 button:disabled { opacity: .55; cursor: not-allowed; }
 .auth-screen, .setup-screen, .loading-screen { min-height: 100vh; display: grid; place-items: center; position: relative; overflow: hidden; background: radial-gradient(ellipse at 72% 45%, #4a3928 0%, #241d16 44%, #15120f 100%); }
 .auth-art { position: absolute; inset: 0; background: linear-gradient(90deg, rgba(18,15,12,.32), rgba(18,15,12,.8) 48%, #17130f 100%), url('/battlefield.png') center/cover; opacity: .56; filter: blur(1px) saturate(.72); transform: scale(1.02); }
-.auth-panel { position: relative; z-index: 1; width: min(440px, calc(100% - 36px)); margin-left: min(38vw, 460px); padding: 42px; background: rgba(25,21,17,.86); border: 1px solid rgba(211,177,125,.27); box-shadow: 0 24px 90px #0008; backdrop-filter: blur(18px); }
+.auth-panel { position: relative; z-index: 1; width: min(440px, calc(100% - 36px)); margin: 0 auto; padding: 42px; background: rgba(25,21,17,.86); border: 1px solid rgba(211,177,125,.27); box-shadow: 0 24px 90px #0008; backdrop-filter: blur(18px); }
 .crest, .mini-crest, .header-emblem, .welcome-crest, .modal-crest, .empty-state-crest { display: grid; place-items: center; color: var(--gold-bright); border: 1px solid rgba(210,177,123,.45); background: linear-gradient(145deg, rgba(193,151,91,.17), rgba(44,35,25,.4)); }
 .crest { width: 58px; height: 58px; margin: 0 auto 22px; transform: rotate(45deg); }
 .crest svg { transform: rotate(-45deg); }
