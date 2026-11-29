@@ -129,7 +129,7 @@ function App() {
     setRoomLoading(true);
     const [messageResult, memberResult, hiddenResult] = await Promise.all([
       client.from("messages")
-        .select("id,room_id,author_id,content,created_at")
+        .select("id,room_id,author_id,content,created_at,is_erased")
         .eq("room_id", room.id)
         .order("created_at", { ascending: true })
         .limit(300),
