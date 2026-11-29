@@ -103,8 +103,22 @@ button:disabled { opacity: .55; cursor: not-allowed; }
 .message-bubble { display: flex; align-items: flex-end; gap: 12px; padding: 11px 13px; background: rgba(30,25,20,.88); border: 1px solid rgba(217,187,142,.2); border-radius: 3px 12px 12px 12px; box-shadow: 0 5px 18px #0003; backdrop-filter: blur(8px); }
 .own .message-bubble { background: rgba(76,57,34,.91); border-color: rgba(220,183,125,.28); border-radius: 12px 3px 12px 12px; }
 .message-bubble p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; color: #f1e9dc; font-size: 12px; line-height: 1.6; }
-.delete-message { flex: 0 0 auto; display: grid; place-items: center; color: #b8a68a; background: transparent; border: 0; padding: 2px; opacity: .55; }
-.delete-message:hover { color: #f1a18d; opacity: 1; }
+.message-bubble { position: relative; }
+.message-bubble > p { flex: 1; min-width: 0; }
+.message-actions { position: relative; flex: 0 0 auto; align-self: flex-start; }
+.message-menu-trigger { display: grid; place-items: center; color: #b8a68a; background: transparent; border: 0; border-radius: 3px; padding: 3px; opacity: .72; }
+.message-menu-trigger:hover, .message-menu-trigger[aria-expanded="true"] { color: var(--gold-bright); background: rgba(201,166,107,.12); opacity: 1; }
+.message-menu { position: absolute; top: 27px; right: 0; z-index: 8; min-width: 150px; padding: 5px; background: #211b15; border: 1px solid rgba(211,177,125,.35); box-shadow: 0 10px 28px #0009; }
+.message-menu button { display: flex; align-items: center; gap: 9px; width: 100%; padding: 9px 10px; color: #e5d5b9; background: transparent; border: 0; text-align: left; font-size: 11px; white-space: nowrap; }
+.message-menu button:hover { background: rgba(201,166,107,.12); }
+.message-menu button.danger-action { color: #efaa91; }
+.message-bubble.erased { border-style: dashed; background: rgba(30,25,20,.72); }
+.message-bubble .erased-notice { color: #c1b39e; font-style: italic; }
+.confirm-card { text-align: center; }
+.confirm-card h2 { margin-bottom: 12px; }
+.confirm-copy { color: #b9ad9a; font-size: 12px; line-height: 1.65; }
+.confirm-actions { display: flex; justify-content: center; gap: 10px; margin-top: 22px; }
+.confirm-actions button { min-width: 100px; }
 .loading-copy { text-align: center; color: #e0c18c; font-size: 12px; }
 .composer { display: flex; align-items: center; gap: 12px; padding: 16px 26px; background: rgba(25,21,17,.97); border-top: 1px solid var(--line); }
 .composer input { flex: 1; min-width: 0; background: rgba(10,9,8,.55); }
