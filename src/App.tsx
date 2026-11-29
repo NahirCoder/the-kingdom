@@ -449,7 +449,7 @@ function App() {
           {memberships.length === 0 && <p className="empty-rooms">No halls yet. Found one or join a fellow knight.</p>}
         </div>
         <div className="sidebar-actions">
-          <button className="outline-button" onClick={() => { setShowCreate(true); setRoomNickname(""); }}><Plus size={16} /> Conquer a hall</button>
+          <button className="outline-button" onClick={() => { setShowCreate(true); setRoomName(""); setRoomNickname(""); }}><Plus size={16} /> Conquer a hall</button>
           <button className="outline-button" onClick={() => setShowJoin(true)}><DoorOpen size={16} /> Join with code</button>
         </div>
         <div className="profile-footer">
@@ -557,8 +557,8 @@ function App() {
             <p className="eyebrow">ESTABLISH YOUR DOMAIN</p>
             <h2>Found a new hall</h2>
             <form className="stack-form" onSubmit={createRoom}>
-              <label>Hall name<input value={roomName} onChange={(e) => setRoomName(e.target.value)} placeholder="The Round Table" maxLength={50} required /></label>
-              <label>Your name in this hall<input value={roomNickname} onChange={(e) => setRoomNickname(e.target.value)} placeholder="Sir Nahir" maxLength={24} required /></label>
+              <label>Hall name<input value={roomName} onChange={(e) => setRoomName(e.target.value)} maxLength={50} required /></label>
+              <label>Your name in this hall<input value={roomNickname} onChange={(e) => setRoomNickname(e.target.value)} maxLength={24} required /></label>
               <label>Maximum knights<select value={roomCapacity} onChange={(e) => setRoomCapacity(Number(e.target.value))}>{[2, 5, 10, 15, 20, 30, 50].map((n) => <option key={n} value={n}>{n} knights</option>)}</select></label>
               <button className="primary-button" disabled={roomBusy}>{roomBusy ? "Founding…" : "Create hall"} <Crown size={16} /></button>
             </form>
