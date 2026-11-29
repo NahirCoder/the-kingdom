@@ -159,3 +159,8 @@ button:disabled { opacity: .55; cursor: not-allowed; }
   .message-meta { flex-wrap: wrap; gap: 5px; }
   .message-meta time { font-size: 8px; }
 }
+
+.password-field { position: relative; display: flex; align-items: center; }
+.password-field input { padding-right: 46px; }
+.password-toggle { position: absolute; right: 7px; display: grid; place-items: center; width: 34px; height: 34px; color: #b8a68a; background: transparent; border: 0; border-radius: 3px; }
+.password-toggle:hover { color: var(--gold-bright); background: rgba(201,166,107,.09); }
