@@ -203,7 +203,8 @@ function App() {
     setNotice("");
 
     const cleanUsername = username.trim().toLowerCase();
-    const internalEmail = cleanUsername + "@users.kingdom-odyssey.invalid";
+    // Supabase Auth requires an email identifier internally. This address is never shown to users; keep Confirm Email disabled in Supabase so no verification email is sent.
+    const internalEmail = `${cleanUsername}@users.kingdom-odyssey.com`;
 
     if (authMode === "signup") {
       const { data, error } = await client.auth.signUp({
@@ -212,7 +213,7 @@ function App() {
         options: { data: { display_name: username.trim(), username: cleanUsername } },
       });
       if (error) setAuthError(error.message);
-      else if (!data.session) setAuthError("Account created, but Supabase email confirmation is still enabled. Disable email confirmations in Supabase Authentication settings, then try again.");
+      else if (!data.session) setAuthError("Your account was created, but email confirmation is still enabled. In Supabase, turn off Confirm email under Authentication → Sign In / Providers → Email. Then sign up again.");
       else setNotice("Your account is ready. Welcome to the Kingdom.");
     } else {
       const { error } = await client.auth.signInWithPassword({
