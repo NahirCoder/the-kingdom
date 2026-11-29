@@ -512,7 +512,6 @@ function App() {
                         <div className={`message-bubble${message.is_erased ? " erased" : ""}`}>
                           {message.is_erased ? <p className="erased-notice">{authorName} has erased a message.</p> : <p>{message.content}</p>}
                         </div>
-                        </div>
                       </div>
                     </article>
                   );
