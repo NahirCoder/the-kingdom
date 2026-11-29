@@ -13,6 +13,9 @@ create table if not exists public.message_hidden_for (
 
 alter table public.message_hidden_for enable row level security;
 
+grant select, insert, delete on table public.message_hidden_for to authenticated;
+grant update on table public.messages to authenticated;
+
 drop policy if exists "Users can view their own hidden messages" on public.message_hidden_for;
 create policy "Users can view their own hidden messages"
 on public.message_hidden_for
