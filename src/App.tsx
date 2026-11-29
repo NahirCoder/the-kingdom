@@ -485,7 +485,7 @@ function App() {
               <button className="invite-button" onClick={() => void copyInvite(activeRoom.invite_code)}><Copy size={15} /> <span>Invite code</span></button>
             </header>
             <div className="message-area">
-              <div className="message-scroll">
+              <div className="message-scroll" onClick={() => setOpenMessageMenu(null)}>
                 <div className="hall-welcome">
                   <div className="welcome-rule" />
                   <div className="welcome-crest"><Swords size={24} /></div>
@@ -504,8 +504,8 @@ function App() {
                         <div className={`message-bubble${message.is_erased ? " erased" : ""}`}>
                           {message.is_erased ? <p className="erased-notice">{authorName} has erased a message.</p> : <p>{message.content}</p>}
                           {!message.is_erased && <div className="message-actions">
-                            <button className="message-menu-trigger" title="Message options" aria-label="Message options" aria-expanded={openMessageMenu === message.id} onClick={() => setOpenMessageMenu((id) => id === message.id ? null : message.id)}><MoreVertical size={17} /></button>
-                            {openMessageMenu === message.id && <div className="message-menu">
+                            <button className="message-menu-trigger" title="Message options" aria-label="Message options" aria-expanded={openMessageMenu === message.id} onClick={(event) => { event.stopPropagation(); setOpenMessageMenu((id) => id === message.id ? null : message.id); }}><MoreVertical size={17} /></button>
+                            {openMessageMenu === message.id && <div className="message-menu" onClick={(event) => event.stopPropagation()}>
                               <button onClick={() => void copyMessage(message.content)}><Copy size={14} /> Copy</button>
                               <button onClick={() => { setPendingErase({ message, scope: "me" }); setOpenMessageMenu(null); }}><Trash2 size={14} /> Erase for me</button>
                               {own && <button className="danger-action" onClick={() => { setPendingErase({ message, scope: "all" }); setOpenMessageMenu(null); }}><Trash2 size={14} /> Erase for all</button>}
