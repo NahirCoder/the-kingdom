@@ -79,6 +79,12 @@ button:disabled { opacity: .55; cursor: not-allowed; }
 .icon-button:hover { color: var(--gold-bright); }
 .main-panel { flex: 1; min-width: 0; display: flex; flex-direction: column; position: relative; }
 .chat-header { height: 76px; flex: 0 0 76px; display: flex; align-items: center; gap: 13px; padding: 0 28px; background: rgba(25,21,17,.94); border-bottom: 1px solid var(--line); z-index: 1; }
+.home-button, .surrender-button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; flex: 0 0 auto; padding: 9px 11px; border: 1px solid rgba(201,166,107,.28); border-radius: 3px; color: #d8c5a7; background: rgba(201,166,107,.06); font-size: 11px; font-weight: 700; }
+.home-button:hover { background: rgba(201,166,107,.14); color: var(--gold-bright); }
+.surrender-button { color: #e5a18e; border-color: rgba(205,119,98,.3); background: rgba(145,64,48,.09); }
+.surrender-button:hover { background: rgba(145,64,48,.2); }
+.danger-confirm { color: #fff0e9; background: linear-gradient(135deg, #a95c49, #7c352b); border-color: #b66d5c; }
+
 .header-emblem { width: 39px; height: 39px; }
 .chat-title { flex: 1; }
 .chat-title h2 { font: 600 16px Cinzel, serif; margin: 0 0 5px; color: #e9dbc4; }
@@ -152,9 +158,10 @@ button:disabled { opacity: .55; cursor: not-allowed; }
   .sidebar-actions .outline-button svg { width: 18px; height: 18px; }
   .profile-footer { justify-content: center; padding: 12px 5px; flex-wrap: wrap; }
   .profile-footer .icon-button { padding: 5px; }
-  .chat-header { height: 66px; flex-basis: 66px; padding: 0 12px; gap: 8px; }
-  .mobile-back { display: grid; }
-  .header-emblem { width: 34px; height: 34px; }
+  .chat-header { height: 66px; flex-basis: 66px; padding: 0 10px; gap: 6px; }
+  .home-button, .surrender-button { padding: 8px; font-size: 0; gap: 0; }
+  .home-button svg, .surrender-button svg { width: 17px; height: 17px; }
+  .header-emblem { width: 34px; height: 34px; flex: 0 0 34px; }
   .chat-title h2 { font-size: 13px; }
   .invite-button { padding: 8px; }
   .invite-button span { display: none; }
