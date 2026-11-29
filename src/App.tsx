@@ -474,11 +474,11 @@ function App() {
             <div className="message-area">
               <div className="message-scroll">
                 <div className="hall-welcome">
-                  <div className="welcome-rule"><span>✦</span></div>
+                  <div className="welcome-rule" />
                   <div className="welcome-crest"><Swords size={24} /></div>
                   <h3>{activeRoom.name}</h3>
                   <p>This is the beginning of your hall's chronicle.</p>
-                  <span className="welcome-rule"><span>✦</span></span>
+                  <div className="welcome-rule" />
                 </div>
                 {roomLoading ? <p className="loading-copy">Opening the hall…</p> : messages.filter((message) => !hiddenMessageIds.includes(message.id)).map((message) => {
                   const own = message.author_id === currentUser!.id;
