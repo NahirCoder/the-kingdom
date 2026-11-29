@@ -163,6 +163,58 @@ button:disabled { opacity: .55; cursor: not-allowed; }
     repeating-linear-gradient(4deg, transparent 0 17px, rgba(119,83,43,.035) 18px, transparent 19px 31px),
     linear-gradient(180deg, #fbf0d5 0%, #f0dfbd 46%, #e9d5af 52%, #f7e9cb 100%);
 }
+.message-actions {
+  position: relative;
+  display: flex;
+  justify-content: flex-end;
+  margin: -5px 5px 2px 0;
+  min-height: 16px;
+}
+.message-menu-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  height: 16px;
+  padding: 0 2px;
+  border: 0;
+  border-radius: 0;
+  outline-offset: 2px;
+  color: #d8b46f;
+  background: transparent !important;
+  box-shadow: none !important;
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 2px;
+  line-height: 1;
+}
+.message-menu-trigger:hover,
+.message-menu-trigger[aria-expanded="true"] { color: #ffe0a0; background: transparent !important; }
+.message-menu {
+  position: absolute;
+  z-index: 8;
+  top: 18px;
+  right: 0;
+  min-width: 145px;
+  padding: 5px;
+  background: #2a2118;
+  border: 1px solid rgba(211,177,125,.38);
+  box-shadow: 0 8px 22px #0009;
+}
+.message-menu button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  color: #e8d7bb;
+  background: transparent;
+  text-align: left;
+  font-size: 11px;
+}
+.message-menu button:hover { background: rgba(211,177,125,.12); }
+.message-menu .danger-action { color: #e5a18e; }
 .message-bubble p {
   position: relative;
   z-index: 1;
@@ -170,18 +222,12 @@ button:disabled { opacity: .55; cursor: not-allowed; }
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   color: #49351f;
-  font-size: 12px;
+  font-size: 18px;
   line-height: 1.7;
   text-align: center;
   text-shadow: 0 1px rgba(255,255,255,.3);
 }
 .message-bubble > p { min-width: 0; padding: 0 5px; }
-.message-bubble .message-actions {
-  position: absolute;
-  z-index: 3;
-  top: 5px;
-  right: 20px;
-}
 .message-bubble.erased { background: linear-gradient(180deg, #e7d5b2, #d9c39b); }
 .message-bubble .erased-notice { color: #796346; font-style: italic; }
 .confirm-card { text-align: center; }
