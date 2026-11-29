@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import {
   ArrowLeft, Copy, Crown, DoorOpen, LogOut, MessageCircle, Plus, Send,
-  Shield, Swords, Trash2, Users, X, Eye, EyeOff,
+  Shield, Swords, Trash2, Users, X, Eye, EyeOff, MoreVertical,
 } from "lucide-react";
 import type { AuthChangeEvent, Session, User } from "@supabase/supabase-js";
 import { hasSupabaseConfig, supabase } from "./lib/supabase";
@@ -33,7 +33,10 @@ type ChatMessage = {
   author_id: string;
   content: string;
   created_at: string;
+  is_erased?: boolean;
 };
+
+type PendingErase = { message: ChatMessage; scope: "me" | "all" };
 
 function App() {
   const client = supabase;
@@ -51,6 +54,9 @@ function App() {
   const [activeRoom, setActiveRoom] = useState<Room | null>(null);
   const [activeNickname, setActiveNickname] = useState("");
   const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [hiddenMessageIds, setHiddenMessageIds] = useState<string[]>([]);
+  const [openMessageMenu, setOpenMessageMenu] = useState<string | null>(null);
+  const [pendingErase, setPendingErase] = useState<PendingErase | null>(null);
   const [roomMembers, setRoomMembers] = useState<RoomMember[]>([]);
   const [roomLoading, setRoomLoading] = useState(false);
   const [messageDraft, setMessageDraft] = useState("");
@@ -121,7 +127,7 @@ function App() {
   const loadRoomData = useCallback(async (room: Room) => {
     if (!client) return;
     setRoomLoading(true);
-    const [messageResult, memberResult] = await Promise.all([
+    const [messageResult, memberResult, hiddenResult] = await Promise.all([
       client.from("messages")
         .select("id,room_id,author_id,content,created_at")
         .eq("room_id", room.id)
@@ -130,6 +136,9 @@ function App() {
       client.from("room_members")
         .select("user_id,nickname,role")
         .eq("room_id", room.id),
+      client.from("message_hidden_for")
+        .select("message_id")
+        .eq("user_id", currentUser!.id),
     ]);
 
     if (messageResult.error) setNotice(messageResult.error.message);
@@ -138,8 +147,11 @@ function App() {
     if (memberResult.error) setNotice(memberResult.error.message);
     else setRoomMembers((memberResult.data ?? []) as RoomMember[]);
 
+    if (hiddenResult.error) setNotice(`Message actions need the database update. ${hiddenResult.error.message}`);
+    else setHiddenMessageIds((hiddenResult.data ?? []).map((row) => row.message_id as string));
+
     setRoomLoading(false);
-  }, [client]);
+  }, [client, currentUser]);
 
   const openRoom = (room: Room, nickname: string) => {
     setActiveRoom(room);
@@ -168,6 +180,9 @@ function App() {
         } else if (payload.eventType === "DELETE") {
           const removed = payload.old as Partial<ChatMessage>;
           if (removed.id) setMessages((current) => current.filter((item) => item.id !== removed.id));
+        } else if (payload.eventType === "UPDATE") {
+          const updated = payload.new as ChatMessage;
+          setMessages((current) => current.map((item) => item.id === updated.id ? updated : item));
         }
       })
       .on("postgres_changes", {
@@ -309,9 +324,34 @@ function App() {
     setSending(false);
   }
 
-  async function deleteMessage(message: ChatMessage) {
-    if (!client || message.author_id !== currentUser?.id) return;
-    const { error } = await client.from("messages").delete().eq("id", message.id);
+  async function copyMessage(content: string) {
+    try {
+      await navigator.clipboard.writeText(content);
+      setNotice("Message copied.");
+    } catch {
+      setNotice("Could not copy this message. Check your browser permissions.");
+    }
+    setOpenMessageMenu(null);
+  }
+
+  async function eraseMessage() {
+    if (!client || !pendingErase || !currentUser) return;
+    const { message, scope } = pendingErase;
+    setPendingErase(null);
+    setOpenMessageMenu(null);
+
+    if (scope === "me") {
+      const { error } = await client.from("message_hidden_for").upsert(
+        { message_id: message.id, user_id: currentUser.id },
+        { onConflict: "message_id,user_id", ignoreDuplicates: true },
+      );
+      if (error) setNotice(error.message);
+      else setHiddenMessageIds((ids) => ids.includes(message.id) ? ids : [...ids, message.id]);
+      return;
+    }
+
+    if (message.author_id !== currentUser.id) return;
+    const { error } = await client.from("messages").update({ content: "", is_erased: true }).eq("id", message.id).eq("author_id", currentUser.id);
     if (error) setNotice(error.message);
   }
 
@@ -419,14 +459,25 @@ function App() {
                   <p>This is the beginning of your hall's chronicle.</p>
                   <span className="welcome-rule"><span>✦</span></span>
                 </div>
-                {roomLoading ? <p className="loading-copy">Opening the hall…</p> : messages.map((message) => {
+                {roomLoading ? <p className="loading-copy">Opening the hall…</p> : messages.filter((message) => !hiddenMessageIds.includes(message.id)).map((message) => {
                   const own = message.author_id === currentUser!.id;
+                  const authorName = own ? activeNickname : memberNames.get(message.author_id) ?? "Knight";
                   return (
                     <article className={own ? "message-row own" : "message-row"} key={message.id}>
                       <div className="message-avatar">{(memberNames.get(message.author_id) ?? "?").slice(0, 1).toUpperCase()}</div>
                       <div className="message-content">
-                        <div className="message-meta"><strong>{own ? activeNickname : memberNames.get(message.author_id) ?? "Knight"}</strong><time>{new Date(message.created_at).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}</time></div>
-                        <div className="message-bubble"><p>{message.content}</p>{own && <button className="delete-message" title="Delete your message" onClick={() => void deleteMessage(message)}><Trash2 size={14} /></button>}</div>
+                        <div className="message-meta"><strong>{authorName}</strong><time>{new Date(message.created_at).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}</time></div>
+                        <div className={`message-bubble${message.is_erased ? " erased" : ""}`}>
+                          {message.is_erased ? <p className="erased-notice">{authorName} has erased a message.</p> : <p>{message.content}</p>}
+                          {!message.is_erased && <div className="message-actions">
+                            <button className="message-menu-trigger" title="Message options" aria-label="Message options" aria-expanded={openMessageMenu === message.id} onClick={() => setOpenMessageMenu((id) => id === message.id ? null : message.id)}><MoreVertical size={17} /></button>
+                            {openMessageMenu === message.id && <div className="message-menu">
+                              <button onClick={() => void copyMessage(message.content)}><Copy size={14} /> Copy</button>
+                              <button onClick={() => { setPendingErase({ message, scope: "me" }); setOpenMessageMenu(null); }}><Trash2 size={14} /> Erase for me</button>
+                              {own && <button className="danger-action" onClick={() => { setPendingErase({ message, scope: "all" }); setOpenMessageMenu(null); }}><Trash2 size={14} /> Erase for all</button>}
+                            </div>}
+                          </div>}
+                        </div>
                       </div>
                     </article>
                   );
@@ -452,6 +503,18 @@ function App() {
       </section>
 
       {notice && <div className="toast" role="status">{notice}<button onClick={() => setNotice("")} aria-label="Dismiss"><X size={15} /></button></div>}
+
+      {pendingErase && (
+        <div className="modal-backdrop" role="presentation" onMouseDown={(e) => { if (e.target === e.currentTarget) setPendingErase(null); }}>
+          <section className="modal-card confirm-card" role="dialog" aria-modal="true" aria-labelledby="erase-title">
+            <div className="modal-crest"><Trash2 size={22} /></div>
+            <p className="eyebrow">CONFIRM ACTION</p>
+            <h2 id="erase-title">{pendingErase.scope === "me" ? "Erase this message for you?" : "Erase this message for everyone?"}</h2>
+            <p className="confirm-copy">{pendingErase.scope === "me" ? "This message will disappear from your view. Other knights will still see it." : "This message will be replaced for everyone in the hall with an erased-message notice."}</p>
+            <div className="confirm-actions"><button className="outline-button" onClick={() => setPendingErase(null)}>Cancel</button><button className="primary-button" onClick={() => void eraseMessage()}>OK</button></div>
+          </section>
+        </div>
+      )}
 
       {showCreate && (
         <div className="modal-backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget) setShowCreate(false); }}>
