@@ -50,11 +50,6 @@ function App() {
   const [authError, setAuthError] = useState("");
   const [notice, setNotice] = useState("");
 
-  useEffect(() => {
-    if (!notice) return;
-    const timeout = window.setTimeout(() => setNotice(""), 2000);
-    return () => window.clearTimeout(timeout);
-  }, [notice]);
 
   const [memberships, setMemberships] = useState<Membership[]>([]);
   const [activeRoom, setActiveRoom] = useState<Room | null>(null);
@@ -79,6 +74,18 @@ function App() {
   const [roomBusy, setRoomBusy] = useState(false);
 
   const bottomRef = useRef<HTMLDivElement>(null);
+  const noticeTimeoutRef = useRef<number | null>(null);
+
+  function showNotice(message: string) {
+    setNotice(message);
+    if (noticeTimeoutRef.current !== null) {
+      window.clearTimeout(noticeTimeoutRef.current);
+    }
+    noticeTimeoutRef.current = window.setTimeout(() => {
+      setNotice("");
+      noticeTimeoutRef.current = null;
+    }, 2000);
+  }
   const currentUser = session?.user ?? null;
 
   useEffect(() => {
@@ -114,7 +121,7 @@ function App() {
       .order("joined_at", { ascending: false });
 
     if (error) {
-      setNotice(error.message);
+      showNotice(error.message);
       return;
     }
 
@@ -148,13 +155,13 @@ function App() {
         .eq("user_id", currentUser!.id),
     ]);
 
-    if (messageResult.error) setNotice(messageResult.error.message);
+    if (messageResult.error) showNotice(messageResult.error.message);
     else setMessages((messageResult.data ?? []) as ChatMessage[]);
 
-    if (memberResult.error) setNotice(memberResult.error.message);
+    if (memberResult.error) showNotice(memberResult.error.message);
     else setRoomMembers((memberResult.data ?? []) as RoomMember[]);
 
-    if (hiddenResult.error) setNotice(`Message actions need the database update. ${hiddenResult.error.message}`);
+    if (hiddenResult.error) showNotice(`Message actions need the database update. ${hiddenResult.error.message}`);
     else setHiddenMessageIds((hiddenResult.data ?? []).map((row) => row.message_id as string));
 
     setRoomLoading(false);
@@ -222,7 +229,7 @@ function App() {
     if (!client) return;
     setAuthBusy(true);
     setAuthError("");
-    setNotice("");
+    showNotice("");
 
     const cleanUsername = username.trim().toLowerCase();
     // Supabase Auth requires an email identifier internally. This address is never shown to users; keep Confirm Email disabled in Supabase so no verification email is sent.
@@ -236,7 +243,7 @@ function App() {
       });
       if (error) setAuthError(error.message);
       else if (!data.session) setAuthError("Your account was created, but email confirmation is still enabled. In Supabase, turn off Confirm email under Authentication → Sign In / Providers → Email. Then sign up again.");
-      else setNotice("Your account is ready. Welcome to the Kingdom.");
+      else showNotice("Your account is ready. Welcome to the Kingdom.");
     } else {
       const { error } = await client.auth.signInWithPassword({
         email: internalEmail,
@@ -251,7 +258,7 @@ function App() {
     event.preventDefault();
     if (!client) return;
     setRoomBusy(true);
-    setNotice("");
+    showNotice("");
 
     const { data, error } = await client.rpc("create_room", {
       p_room_name: roomName.trim(),
@@ -260,7 +267,7 @@ function App() {
     });
 
     if (error) {
-      setNotice(error.message);
+      showNotice(error.message);
     } else {
       const result = Array.isArray(data) ? data[0] : data;
       await loadMemberships(currentUser!);
@@ -274,7 +281,7 @@ function App() {
       setShowCreate(false);
       setRoomName("");
       openRoom(createdRoom, roomNickname.trim());
-      setNotice("Your hall has been founded. Share its invitation code with your knights.");
+      showNotice("Your hall has been founded. Share its invitation code with your knights.");
     }
     setRoomBusy(false);
   }
@@ -283,7 +290,7 @@ function App() {
     event.preventDefault();
     if (!client) return;
     setRoomBusy(true);
-    setNotice("");
+    showNotice("");
 
     const { data, error } = await client.rpc("join_room", {
       p_invite_code: inviteCode.trim(),
@@ -291,7 +298,7 @@ function App() {
     });
 
     if (error) {
-      setNotice(error.message);
+      showNotice(error.message);
     } else {
       await loadMemberships(currentUser!);
       const { data: roomData, error: roomError } = await client
@@ -300,12 +307,12 @@ function App() {
         .eq("id", data)
         .single();
 
-      if (roomError) setNotice(roomError.message);
+      if (roomError) showNotice(roomError.message);
       else {
         setShowJoin(false);
         setInviteCode("");
         openRoom(roomData as Room, joinNickname.trim());
-        setNotice("You have entered the hall.");
+        showNotice("You have entered the hall.");
       }
     }
     setRoomBusy(false);
@@ -326,7 +333,7 @@ function App() {
 
     if (error) {
       setMessageDraft(content);
-      setNotice(error.message);
+      showNotice(error.message);
     }
     setSending(false);
   }
@@ -334,9 +341,9 @@ function App() {
   async function copyMessage(content: string) {
     try {
       await navigator.clipboard.writeText(content);
-      setNotice("Message copied.");
+      showNotice("Message copied.");
     } catch {
-      setNotice("Could not copy this message. Check your browser permissions.");
+      showNotice("Could not copy this message. Check your browser permissions.");
     }
     setOpenMessageMenu(null);
   }
@@ -352,14 +359,14 @@ function App() {
         { message_id: message.id, user_id: currentUser.id },
         { onConflict: "message_id,user_id", ignoreDuplicates: true },
       );
-      if (error) setNotice(error.message);
+      if (error) showNotice(error.message);
       else setHiddenMessageIds((ids) => ids.includes(message.id) ? ids : [...ids, message.id]);
       return;
     }
 
     if (message.author_id !== currentUser.id) return;
     const { error } = await client.from("messages").update({ content: "", is_erased: true }).eq("id", message.id).eq("author_id", currentUser.id);
-    if (error) setNotice(error.message);
+    if (error) showNotice(error.message);
   }
 
   async function surrenderHall() {
@@ -368,7 +375,7 @@ function App() {
     setShowSurrenderConfirm(false);
     const { error } = await client.rpc("surrender_room", { p_room_id: hallId });
     if (error) {
-      setNotice(error.message);
+      showNotice(error.message);
       return;
     }
     setActiveRoom(null);
@@ -376,15 +383,15 @@ function App() {
     setRoomMembers([]);
     setHiddenMessageIds([]);
     await loadMemberships(currentUser);
-    setNotice("The hall has been surrendered. Its gates are now closed.");
+    showNotice("The hall has been surrendered. Its gates are now closed.");
   }
 
   async function copyInvite(code: string) {
     try {
       await navigator.clipboard.writeText(code);
-      setNotice("Invitation code copied.");
+      showNotice("Invitation code copied.");
     } catch {
-      setNotice(`Invitation code: ${code}`);
+      showNotice(`Invitation code: ${code}`);
     }
   }
 
@@ -529,7 +536,7 @@ function App() {
         )}
       </section>
 
-      {notice && <div className="toast" role="status">{notice}<button onClick={() => setNotice("")} aria-label="Dismiss"><X size={15} /></button></div>}
+      {notice && <div className="toast" role="status">{notice}<button onClick={() => { if (noticeTimeoutRef.current !== null) window.clearTimeout(noticeTimeoutRef.current); noticeTimeoutRef.current = null; setNotice(""); }} aria-label="Dismiss"><X size={15} /></button></div>}
 
       {pendingErase && (
         <div className="modal-backdrop" role="presentation" onMouseDown={(e) => { if (e.target === e.currentTarget) setPendingErase(null); }}>
