@@ -1,0 +1,491 @@
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import {
+  ArrowLeft, Copy, Crown, DoorOpen, LogOut, MessageCircle, Plus, Send,
+  Shield, Swords, Trash2, Users, X,
+} from "lucide-react";
+import type { AuthChangeEvent, Session, User } from "@supabase/supabase-js";
+import { hasSupabaseConfig, supabase } from "./lib/supabase";
+
+type Room = {
+  id: string;
+  name: string;
+  invite_code: string;
+  max_members: number;
+  created_at: string;
+};
+
+type Membership = {
+  room_id: string;
+  nickname: string;
+  role: "king" | "knight";
+  rooms: Room | null;
+};
+
+type RoomMember = {
+  user_id: string;
+  nickname: string;
+  role: "king" | "knight";
+};
+
+type ChatMessage = {
+  id: string;
+  room_id: string;
+  author_id: string;
+  content: string;
+  created_at: string;
+};
+
+function App() {
+  const client = supabase;
+  const [session, setSession] = useState<Session | null>(null);
+  const [authLoading, setAuthLoading] = useState(true);
+  const [authMode, setAuthMode] = useState<"login" | "signup">("login");
+  const [authName, setAuthName] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [authBusy, setAuthBusy] = useState(false);
+  const [authError, setAuthError] = useState("");
+  const [notice, setNotice] = useState("");
+
+  const [memberships, setMemberships] = useState<Membership[]>([]);
+  const [activeRoom, setActiveRoom] = useState<Room | null>(null);
+  const [activeNickname, setActiveNickname] = useState("");
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [roomMembers, setRoomMembers] = useState<RoomMember[]>([]);
+  const [roomLoading, setRoomLoading] = useState(false);
+  const [messageDraft, setMessageDraft] = useState("");
+  const [sending, setSending] = useState(false);
+
+  const [showCreate, setShowCreate] = useState(false);
+  const [showJoin, setShowJoin] = useState(false);
+  const [roomName, setRoomName] = useState("");
+  const [roomNickname, setRoomNickname] = useState("");
+  const [roomCapacity, setRoomCapacity] = useState(10);
+  const [inviteCode, setInviteCode] = useState("");
+  const [joinNickname, setJoinNickname] = useState("");
+  const [roomBusy, setRoomBusy] = useState(false);
+
+  const bottomRef = useRef<HTMLDivElement>(null);
+  const currentUser = session?.user ?? null;
+
+  useEffect(() => {
+    if (!client) {
+      setAuthLoading(false);
+      return;
+    }
+
+    let alive = true;
+    client.auth.getSession().then(({ data }) => {
+      if (alive) {
+        setSession(data.session);
+        setAuthLoading(false);
+      }
+    });
+
+    const { data } = client.auth.onAuthStateChange((_event: AuthChangeEvent, nextSession) => {
+      setSession(nextSession);
+    });
+
+    return () => {
+      alive = false;
+      data.subscription.unsubscribe();
+    };
+  }, [client]);
+
+  const loadMemberships = useCallback(async (user: User) => {
+    if (!client) return;
+    const { data, error } = await client
+      .from("room_members")
+      .select("room_id,nickname,role,rooms(id,name,invite_code,max_members,created_at)")
+      .eq("user_id", user.id)
+      .order("joined_at", { ascending: false });
+
+    if (error) {
+      setNotice(error.message);
+      return;
+    }
+
+    const rows = (data ?? []) as unknown as Membership[];
+    setMemberships(rows.filter((item) => item.rooms));
+  }, [client]);
+
+  useEffect(() => {
+    if (!client || !currentUser) {
+      setMemberships([]);
+      setActiveRoom(null);
+      return;
+    }
+    void loadMemberships(currentUser);
+  }, [client, currentUser, loadMemberships]);
+
+  const loadRoomData = useCallback(async (room: Room) => {
+    if (!client) return;
+    setRoomLoading(true);
+    const [messageResult, memberResult] = await Promise.all([
+      client.from("messages")
+        .select("id,room_id,author_id,content,created_at")
+        .eq("room_id", room.id)
+        .order("created_at", { ascending: true })
+        .limit(300),
+      client.from("room_members")
+        .select("user_id,nickname,role")
+        .eq("room_id", room.id),
+    ]);
+
+    if (messageResult.error) setNotice(messageResult.error.message);
+    else setMessages((messageResult.data ?? []) as ChatMessage[]);
+
+    if (memberResult.error) setNotice(memberResult.error.message);
+    else setRoomMembers((memberResult.data ?? []) as RoomMember[]);
+
+    setRoomLoading(false);
+  }, [client]);
+
+  const openRoom = (room: Room, nickname: string) => {
+    setActiveRoom(room);
+    setActiveNickname(nickname);
+    setMessages([]);
+    setRoomMembers([]);
+    void loadRoomData(room);
+  };
+
+  useEffect(() => {
+    if (!client || !activeRoom) return;
+
+    const channel = client
+      .channel(`kingdom-room-${activeRoom.id}`)
+      .on("postgres_changes", {
+        event: "*",
+        schema: "public",
+        table: "messages",
+        filter: `room_id=eq.${activeRoom.id}`,
+      }, (payload) => {
+        if (payload.eventType === "INSERT") {
+          const incoming = payload.new as ChatMessage;
+          setMessages((current) => current.some((item) => item.id === incoming.id)
+            ? current
+            : [...current, incoming]);
+        } else if (payload.eventType === "DELETE") {
+          const removed = payload.old as Partial<ChatMessage>;
+          if (removed.id) setMessages((current) => current.filter((item) => item.id !== removed.id));
+        }
+      })
+      .on("postgres_changes", {
+        event: "*",
+        schema: "public",
+        table: "room_members",
+        filter: `room_id=eq.${activeRoom.id}`,
+      }, () => {
+        void loadRoomData(activeRoom);
+        if (currentUser) void loadMemberships(currentUser);
+      })
+      .subscribe();
+
+    return () => {
+      void client.removeChannel(channel);
+    };
+  }, [client, activeRoom, currentUser, loadMemberships, loadRoomData]);
+
+  useEffect(() => {
+    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [messages]);
+
+  const memberNames = useMemo(
+    () => new Map(roomMembers.map((member) => [member.user_id, member.nickname])),
+    [roomMembers],
+  );
+
+  async function handleAuth(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!client) return;
+    setAuthBusy(true);
+    setAuthError("");
+    setNotice("");
+
+    if (authMode === "signup") {
+      const { data, error } = await client.auth.signUp({
+        email: email.trim(),
+        password,
+        options: { data: { display_name: authName.trim() } },
+      });
+      if (error) setAuthError(error.message);
+      else if (!data.session) setNotice("Your account was created. Check your email to confirm it, then sign in.");
+      else setNotice("Your account is ready. Welcome to the Kingdom.");
+    } else {
+      const { error } = await client.auth.signInWithPassword({
+        email: email.trim(),
+        password,
+      });
+      if (error) setAuthError(error.message);
+    }
+    setAuthBusy(false);
+  }
+
+  async function createRoom(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!client) return;
+    setRoomBusy(true);
+    setNotice("");
+
+    const { data, error } = await client.rpc("create_room", {
+      p_room_name: roomName.trim(),
+      p_nickname: roomNickname.trim(),
+      p_max_members: roomCapacity,
+    });
+
+    if (error) {
+      setNotice(error.message);
+    } else {
+      const result = Array.isArray(data) ? data[0] : data;
+      await loadMemberships(currentUser!);
+      const createdRoom: Room = {
+        id: result.room_id,
+        name: roomName.trim(),
+        invite_code: result.invite_code,
+        max_members: roomCapacity,
+        created_at: new Date().toISOString(),
+      };
+      setShowCreate(false);
+      setRoomName("");
+      openRoom(createdRoom, roomNickname.trim());
+      setNotice("Your hall has been founded. Share its invitation code with your knights.");
+    }
+    setRoomBusy(false);
+  }
+
+  async function joinRoom(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!client) return;
+    setRoomBusy(true);
+    setNotice("");
+
+    const { data, error } = await client.rpc("join_room", {
+      p_invite_code: inviteCode.trim(),
+      p_nickname: joinNickname.trim(),
+    });
+
+    if (error) {
+      setNotice(error.message);
+    } else {
+      await loadMemberships(currentUser!);
+      const { data: roomData, error: roomError } = await client
+        .from("rooms")
+        .select("id,name,invite_code,max_members,created_at")
+        .eq("id", data)
+        .single();
+
+      if (roomError) setNotice(roomError.message);
+      else {
+        setShowJoin(false);
+        setInviteCode("");
+        openRoom(roomData as Room, joinNickname.trim());
+        setNotice("You have entered the hall.");
+      }
+    }
+    setRoomBusy(false);
+  }
+
+  async function sendMessage(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!client || !activeRoom || !currentUser || !messageDraft.trim() || sending) return;
+    const content = messageDraft.trim();
+    setSending(true);
+    setMessageDraft("");
+
+    const { error } = await client.from("messages").insert({
+      room_id: activeRoom.id,
+      author_id: currentUser.id,
+      content,
+    });
+
+    if (error) {
+      setMessageDraft(content);
+      setNotice(error.message);
+    }
+    setSending(false);
+  }
+
+  async function deleteMessage(message: ChatMessage) {
+    if (!client || message.author_id !== currentUser?.id) return;
+    const { error } = await client.from("messages").delete().eq("id", message.id);
+    if (error) setNotice(error.message);
+  }
+
+  async function copyInvite(code: string) {
+    try {
+      await navigator.clipboard.writeText(code);
+      setNotice("Invitation code copied.");
+    } catch {
+      setNotice(`Invitation code: ${code}`);
+    }
+  }
+
+  if (!hasSupabaseConfig) {
+    return (
+      <main className="setup-screen">
+        <div className="setup-card">
+          <div className="crest"><Swords size={30} /></div>
+          <p className="eyebrow">THE REALM AWAITS</p>
+          <h1>Kingdom Odyssey</h1>
+          <p>Supabase is not connected yet. Add the project URL and publishable key to the Vercel environment variables to open the gates.</p>
+          <code>VITE_SUPABASE_URL</code>
+          <code>VITE_SUPABASE_PUBLISHABLE_KEY</code>
+        </div>
+      </main>
+    );
+  }
+
+  if (authLoading) {
+    return <main className="loading-screen"><div className="crest"><Swords size={28} /></div><p>Preparing the Kingdom…</p></main>;
+  }
+
+  if (!session) {
+    return (
+      <main className="auth-screen">
+        <div className="auth-art" />
+        <section className="auth-panel">
+          <div className="crest"><Swords size={30} /></div>
+          <p className="eyebrow">A REALM FOR YOUR COMPANY</p>
+          <h1>Kingdom <span>Odyssey</span></h1>
+          <p className="auth-intro">Gather your knights. Create a private hall. Let the stories begin.</p>
+          <div className="auth-tabs">
+            <button className={authMode === "login" ? "active" : ""} onClick={() => { setAuthMode("login"); setAuthError(""); }}>Sign in</button>
+            <button className={authMode === "signup" ? "active" : ""} onClick={() => { setAuthMode("signup"); setAuthError(""); }}>Create account</button>
+          </div>
+          <form onSubmit={handleAuth} className="stack-form">
+            {authMode === "signup" && (
+              <label>Display name<input value={authName} onChange={(e) => setAuthName(e.target.value)} placeholder="Your name in the realm" minLength={2} maxLength={40} required /></label>
+            )}
+            <label>Email address<input type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="knight@example.com" required /></label>
+            <label>Password<input type="password" autoComplete={authMode === "signup" ? "new-password" : "current-password"} value={password} onChange={(e) => setPassword(e.target.value)} placeholder="At least 8 characters" minLength={8} required /></label>
+            {authError && <p className="form-error">{authError}</p>}
+            <button className="primary-button" disabled={authBusy}>{authBusy ? "Please wait…" : authMode === "login" ? "Enter the Kingdom" : "Create your account"} <Swords size={17} /></button>
+          </form>
+          {notice && <p className="notice">{notice}</p>}
+          <p className="fine-print"><Shield size={13} /> Private halls. Your conversations stay with their members.</p>
+        </section>
+      </main>
+    );
+  }
+
+  return (
+    <main className="app-shell">
+      <aside className="sidebar">
+        <div className="brand-row">
+          <div className="mini-crest"><Swords size={21} /></div>
+          <div><strong>Kingdom Odyssey</strong><small>THE PRIVATE REALM</small></div>
+        </div>
+        <div className="sidebar-heading"><span>YOUR HALLS</span><span>{memberships.length}</span></div>
+        <div className="room-list">
+          {memberships.map((membership) => {
+            const room = membership.rooms;
+            if (!room) return null;
+            return (
+              <button key={room.id} className={activeRoom?.id === room.id ? "room-link selected" : "room-link"} onClick={() => openRoom(room, membership.nickname)}>
+                <span className="room-emblem">{membership.role === "king" ? <Crown size={16} /> : <MessageCircle size={16} />}</span>
+                <span className="room-link-copy"><strong>{room.name}</strong><small>{membership.role === "king" ? "Your hall" : "Knight"}</small></span>
+              </button>
+            );
+          })}
+          {memberships.length === 0 && <p className="empty-rooms">No halls yet. Found one or join a fellow knight.</p>}
+        </div>
+        <div className="sidebar-actions">
+          <button className="outline-button" onClick={() => { setShowCreate(true); setRoomNickname(""); }}><Plus size={16} /> Found a hall</button>
+          <button className="outline-button" onClick={() => setShowJoin(true)}><DoorOpen size={16} /> Join with code</button>
+        </div>
+        <div className="profile-footer">
+          <div className="avatar">{(currentUser.email ?? "K").slice(0, 1).toUpperCase()}</div>
+          <div className="profile-copy"><strong>{currentUser.email}</strong><small>Logged in</small></div>
+          <button className="icon-button" title="Sign out" onClick={() => void client!.auth.signOut()}><LogOut size={17} /></button>
+        </div>
+      </aside>
+
+      <section className="main-panel">
+        {activeRoom ? (
+          <>
+            <header className="chat-header">
+              <button className="mobile-back icon-button" onClick={() => setActiveRoom(null)} title="Back to halls"><ArrowLeft size={19} /></button>
+              <div className="header-emblem"><Swords size={20} /></div>
+              <div className="chat-title"><h2>{activeRoom.name}</h2><p><Users size={13} /> {roomMembers.length} {roomMembers.length === 1 ? "knight" : "knights"} in this hall</p></div>
+              <button className="invite-button" onClick={() => void copyInvite(activeRoom.invite_code)}><Copy size={15} /> <span>Invite code</span></button>
+            </header>
+            <div className="message-area">
+              <div className="message-scroll">
+                <div className="hall-welcome">
+                  <div className="welcome-rule"><span>✦</span></div>
+                  <div className="welcome-crest"><Swords size={24} /></div>
+                  <h3>{activeRoom.name}</h3>
+                  <p>This is the beginning of your hall's chronicle.</p>
+                  <span className="welcome-rule"><span>✦</span></span>
+                </div>
+                {roomLoading ? <p className="loading-copy">Opening the hall…</p> : messages.map((message) => {
+                  const own = message.author_id === currentUser.id;
+                  return (
+                    <article className={own ? "message-row own" : "message-row"} key={message.id}>
+                      <div className="message-avatar">{(memberNames.get(message.author_id) ?? "?").slice(0, 1).toUpperCase()}</div>
+                      <div className="message-content">
+                        <div className="message-meta"><strong>{own ? activeNickname : memberNames.get(message.author_id) ?? "Knight"}</strong><time>{new Date(message.created_at).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}</time></div>
+                        <div className="message-bubble"><p>{message.content}</p>{own && <button className="delete-message" title="Delete your message" onClick={() => void deleteMessage(message)}><Trash2 size={14} /></button>}</div>
+                      </div>
+                    </article>
+                  );
+                })}
+                <div ref={bottomRef} />
+              </div>
+            </div>
+            <form className="composer" onSubmit={sendMessage}>
+              <input value={messageDraft} onChange={(e) => setMessageDraft(e.target.value)} placeholder={`Speak, ${activeNickname}…`} maxLength={2000} />
+              <span className="composer-hint">Enter to send</span>
+              <button className="send-button" disabled={!messageDraft.trim() || sending} title="Send message"><Send size={18} /></button>
+            </form>
+          </>
+        ) : (
+          <div className="empty-state">
+            <div className="empty-state-crest"><Swords size={42} /></div>
+            <p className="eyebrow">WELCOME, KNIGHT</p>
+            <h1>Your next chapter<br /><span>begins here.</span></h1>
+            <p>Choose one of your halls, found a new one, or enter with an invitation code.</p>
+            <div className="empty-actions"><button className="primary-button" onClick={() => setShowCreate(true)}><Plus size={17} /> Found a hall</button><button className="outline-button" onClick={() => setShowJoin(true)}><DoorOpen size={17} /> Join a hall</button></div>
+          </div>
+        )}
+      </section>
+
+      {notice && <div className="toast" role="status">{notice}<button onClick={() => setNotice("")} aria-label="Dismiss"><X size={15} /></button></div>}
+
+      {showCreate && (
+        <div className="modal-backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget) setShowCreate(false); }}>
+          <section className="modal-card">
+            <button className="modal-close icon-button" onClick={() => setShowCreate(false)} aria-label="Close"><X size={18} /></button>
+            <div className="modal-crest"><Crown size={23} /></div>
+            <p className="eyebrow">ESTABLISH YOUR DOMAIN</p>
+            <h2>Found a new hall</h2>
+            <form className="stack-form" onSubmit={createRoom}>
+              <label>Hall name<input value={roomName} onChange={(e) => setRoomName(e.target.value)} placeholder="The Round Table" maxLength={50} required /></label>
+              <label>Your name in this hall<input value={roomNickname} onChange={(e) => setRoomNickname(e.target.value)} placeholder="Sir Nahir" maxLength={24} required /></label>
+              <label>Maximum knights<select value={roomCapacity} onChange={(e) => setRoomCapacity(Number(e.target.value))}>{[2, 5, 10, 15, 20, 30, 50].map((n) => <option key={n} value={n}>{n} knights</option>)}</select></label>
+              <button className="primary-button" disabled={roomBusy}>{roomBusy ? "Founding…" : "Create hall"} <Crown size={16} /></button>
+            </form>
+          </section>
+        </div>
+      )}
+
+      {showJoin && (
+        <div className="modal-backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget) setShowJoin(false); }}>
+          <section className="modal-card">
+            <button className="modal-close icon-button" onClick={() => setShowJoin(false)} aria-label="Close"><X size={18} /></button>
+            <div className="modal-crest"><DoorOpen size={23} /></div>
+            <p className="eyebrow">AN INVITATION AWAITS</p>
+            <h2>Enter a hall</h2>
+            <form className="stack-form" onSubmit={joinRoom}>
+              <label>Invitation code<input value={inviteCode} onChange={(e) => setInviteCode(e.target.value.toUpperCase())} placeholder="AB12CD34EF" maxLength={10} required /></label>
+              <label>Your name in this hall<input value={joinNickname} onChange={(e) => setJoinNickname(e.target.value)} placeholder="Sir Lancelot" maxLength={24} required /></label>
+              <button className="primary-button" disabled={roomBusy}>{roomBusy ? "Entering…" : "Join hall"} <DoorOpen size={16} /></button>
+            </form>
+          </section>
+        </div>
+      )}
+    </main>
+  );
+}
+
+export default App;
