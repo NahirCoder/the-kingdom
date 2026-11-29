@@ -391,7 +391,7 @@ function App() {
           {memberships.length === 0 && <p className="empty-rooms">No halls yet. Found one or join a fellow knight.</p>}
         </div>
         <div className="sidebar-actions">
-          <button className="outline-button" onClick={() => { setShowCreate(true); setRoomNickname(""); }}><Plus size={16} /> Found a hall</button>
+          <button className="outline-button" onClick={() => { setShowCreate(true); setRoomNickname(""); }}><Plus size={16} /> Conquer a hall</button>
           <button className="outline-button" onClick={() => setShowJoin(true)}><DoorOpen size={16} /> Join with code</button>
         </div>
         <div className="profile-footer">
@@ -446,7 +446,7 @@ function App() {
             <p className="eyebrow">WELCOME, KNIGHT</p>
             <h1>Your next chapter<br /><span>begins here.</span></h1>
             <p>Choose one of your halls, found a new one, or enter with an invitation code.</p>
-            <div className="empty-actions"><button className="primary-button" onClick={() => setShowCreate(true)}><Plus size={17} /> Found a hall</button><button className="outline-button" onClick={() => setShowJoin(true)}><DoorOpen size={17} /> Join a hall</button></div>
+            <div className="empty-actions"><button className="primary-button" onClick={() => setShowCreate(true)}><Plus size={17} /> Conquer a hall</button><button className="outline-button" onClick={() => setShowJoin(true)}><DoorOpen size={17} /> Join a hall</button></div>
           </div>
         )}
       </section>
